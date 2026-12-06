@@ -8,7 +8,7 @@
     <Version>0.1.0</Version>
     <Authors>Raphael Hinterdorfer</Authors>
     <Description>Simple pixel displays for .NET, with CPU frame formats and CUDA framebuffer interoperability.</Description>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <PackageLicenseExpression>MIT AND Apache-2.0</PackageLicenseExpression>
     <PackageReadmeFile>README.md</PackageReadmeFile>
     <PackageProjectUrl>https://github.com/Hinterdorfer-Raphael/Pixelium</PackageProjectUrl>
     <RepositoryUrl>https://github.com/Hinterdorfer-Raphael/Pixelium</RepositoryUrl>
@@ -22,6 +22,8 @@
   <ItemGroup>
     <None Include="../README.md" Pack="true" PackagePath="/" />
     <None Include="../LICENSE.txt" Pack="true" PackagePath="/" />
+    <None Include="../LICENSE-APACHE-2.0.txt" Pack="true" PackagePath="/" />
+    <None Include="../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
     <InternalsVisibleTo Include="Pixelium.Test" />
     <InternalsVisibleTo Include="Pixelium.Benchmarks" />
     <PackageReference Include="ILGPU" Version="1.5.3" />

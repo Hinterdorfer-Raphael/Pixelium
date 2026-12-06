@@ -293,3 +293,11 @@ Stable tags must match the project version. Preview tags set the package
 version for the build. Publishing requires the GitHub `NUGET_USER` variable
 and a NuGet.org trusted publishing policy covering `Pixelium` for the
 repository's `nuget.yml` workflow. The current stable release tag is `v0.1.0`.
+
+
+## License
+
+Pixelium's own code is under the [MIT license](LICENSE.txt). The Turbo
+colormap approximation is under [Apache-2.0](LICENSE-APACHE-2.0.txt).
+Both licenses and the [third-party notices](THIRD-PARTY-NOTICES.md) are
+included in the NuGet package.

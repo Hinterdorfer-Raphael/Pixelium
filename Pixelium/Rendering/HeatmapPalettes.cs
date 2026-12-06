@@ -12,9 +12,11 @@ internal static class HeatmapPalettes
 		_ => throw new ArgumentOutOfRangeException(nameof(colorMap))
 	};
 
+	// Turbo polynomial approximation, Copyright 2019 Google LLC, Apache-2.0.
+	// Colormap design by Anton Mikhailov. GLSL approximation by Ruofei Du.
+	// Adapted to C# and sampled into an RGBA8 lookup table. See THIRD-PARTY-NOTICES.md.
 	private static Rgba32[] CreateTurbo()
 	{
-		// Google's Turbo polynomial approximation, sampled once into a lookup table.
 		var palette = new Rgba32[256];
 		for (int i = 0; i < palette.Length; i++)
 		{
