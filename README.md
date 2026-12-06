@@ -133,12 +133,20 @@ frame updates. Partial updates apply to the current texture.
 Byte grayscale uses SIMD where supported. Set `ConversionThreads` above one to
 parallelize sufficiently large byte-grayscale frames with reusable workers.
 Other CPU conversions use a reusable staging buffer and RGBA spans upload
-directly. The rendering benchmark measures warmed-up frame time and managed
-allocation at 1080p with an offscreen software renderer.
+directly.
+
+## Benchmarks
+
+Run from the repository root in Release mode.
 
 ```sh
 dotnet run --project Pixelium.Benchmarks -c Release
 ```
+
+The [benchmark guide](Pixelium.Benchmarks/README.md) describes the raw SDL3
+baselines, available backends, and standard BenchmarkDotNet filters.
+See the [December 2026 Windows results](benchmarks/results/2026-12-06.md)
+for measured overhead.
 
 ## Input and capture
 
