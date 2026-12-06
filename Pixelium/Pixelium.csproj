@@ -23,6 +23,7 @@
     <None Include="../README.md" Pack="true" PackagePath="/" />
     <None Include="../LICENSE.txt" Pack="true" PackagePath="/" />
     <InternalsVisibleTo Include="Pixelium.Test" />
+    <InternalsVisibleTo Include="Pixelium.Benchmarks" />
     <PackageReference Include="ILGPU" Version="1.5.3" />
     <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
   </ItemGroup>
