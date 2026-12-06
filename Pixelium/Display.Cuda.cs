@@ -139,34 +139,18 @@ public unsafe partial class Display
 
 	private void ReleaseCudaTextures()
 	{
-		var accelerator = registeredAccelerator;
-		registeredAccelerator = null;
-		if (cudaTextures is not { Count: > 0 } registrations)
-			return;
-
-		cudaTextures = null;
 		// ILGPU destroys its CUDA context when the accelerator is disposed,
 		// which also releases its graphics registrations.
-		if (accelerator is null || accelerator.IsDisposed)
-			return;
-
-		CheckSdl(SDL_GL_MakeCurrent(window, glContext));
-		using var binding = accelerator.BindScoped();
-		Exception? failure = null;
-		foreach (nint resource in registrations.Values)
+		if (registeredAccelerator is { IsDisposed: false } accelerator &&
+			cudaTextures is { Count: > 0 } registrations)
 		{
-			try
-			{
-				CudaTextureCopy.Unregister(resource);
-			}
-			catch (InvalidOperationException error)
-			{
-				failure ??= error;
-			}
+			CheckSdl(SDL_GL_MakeCurrent(window, glContext));
+			using var binding = accelerator.BindScoped();
+			CudaTextureCopy.UnregisterTextures(registrations, CudaTextureCopy.Unregister);
 		}
 
-		if (failure != null)
-			throw failure;
+		cudaTextures = null;
+		registeredAccelerator = null;
 	}
 
 	private static (MemoryBuffer Buffer, long Offset) GetViewStorage<TView>(TView view)
@@ -183,11 +167,16 @@ public unsafe partial class Display
 	{
 		CheckSdl(SDL_GL_MakeCurrent(window, glContext));
 		CheckSdl(SDL_FlushRenderer(renderer));
+		return GetCudaTexture(destination);
+	}
+
+	private static (uint Name, uint Target) GetCudaTexture(SDL_Texture* destination)
+	{
 		var properties = SDL_GetTextureProperties(destination);
 		long name = SDL_GetNumberProperty(properties, "SDL.texture.opengl.texture"u8, 0);
 		long target = SDL_GetNumberProperty(properties, "SDL.texture.opengl.target"u8, 0);
-		if (name == 0 || target == 0)
+		if (name is <= 0 or > uint.MaxValue || target is <= 0 or > uint.MaxValue)
 			throw new InvalidOperationException("SDL did not expose a compatible OpenGL texture.");
-		return (checked((uint)name), checked((uint)target));
+		return ((uint)name, (uint)target);
 	}
 }

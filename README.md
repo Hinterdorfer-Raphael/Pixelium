@@ -204,8 +204,9 @@ must run on the same NVIDIA GPU. The display must use SDL's desktop OpenGL
 renderer and the installed NVIDIA driver must support CUDA/OpenGL interoperability.
 
 Windowed displays select CUDA/OpenGL automatically when a CUDA device is
-associated with the OpenGL context. Otherwise Pixelium uses SDL's normal
-renderer selection. Automatic selection honors an explicit non-OpenGL
+associated with the OpenGL context and the renderer can initialize the
+requested framebuffer and VSync settings. Otherwise Pixelium uses SDL's
+normal renderer selection. Automatic selection honors an explicit non-OpenGL
 `SDL_RENDER_DRIVER` hint. Check `display.IsCudaInteropEnabled` to see which
 path was selected.
 
@@ -270,6 +271,8 @@ copy. Kernelium's linear allocations use the device-to-device path above.
 
 Pixelium reuses CUDA texture registrations across frames with the same
 accelerator. Switching accelerators or disposing the display releases them.
+If the driver reports a cleanup error, retry the switch or `Dispose()` on the
+display thread. Pixelium keeps the handles it still needs to release.
 
 Native renderers can pass a linear device allocation to
 `display.DrawCudaRgba(accelerator, devicePointer, rowPitch)`. The pointer must

@@ -90,20 +90,12 @@ public unsafe partial class Display : IDisposable
 				surface = SDL_CreateSurface(Width, Height, RgbaFormat);
 				if (surface != null)
 					renderer = SDL_CreateSoftwareRenderer(surface);
+				InitializeFramebuffer(configuration);
 			}
 			else
 			{
 				glContext = InitializeWindow(configuration);
 			}
-
-			if (renderer == null)
-				throw new InvalidOperationException(SDL_GetError());
-
-			if (configuration.VSync)
-				CheckSdl(SDL_SetRenderVSync(renderer, 1));
-			texture = CreateTexture(configuration.ScaleMode);
-			if (configuration.DoubleBuffered)
-				spareTexture = CreateTexture(configuration.ScaleMode);
 
 			if (window != null)
 			{
@@ -129,24 +121,58 @@ public unsafe partial class Display : IDisposable
 		if (configuration.UseCudaInterop == true)
 		{
 			CheckSdl(CreateWindowRenderer(configuration.Title, flags, cuda: true));
+			InitializeFramebuffer(configuration);
 			var context = SDL_GL_GetCurrentContext();
 			return context != null ? context : throw new InvalidOperationException("SDL did not activate an OpenGL context.");
 		}
 
 		if (configuration.UseCudaInterop is null && CanTryAutomaticCuda())
 		{
-			if (CreateWindowRenderer(configuration.Title, flags | SDL_WindowFlags.SDL_WINDOW_HIDDEN, cuda: true))
-			{
-				var context = SDL_GL_GetCurrentContext();
-				if (context != null && CudaTextureCopy.HasCurrentOpenGlDevice() && SDL_ShowWindow(window))
-					return context;
-			}
-
-			DestroyWindowRenderer();
+			var context = TryInitializeCudaWindow(configuration, flags);
+			if (context != null)
+				return context;
 		}
 
 		CheckSdl(CreateWindowRenderer(configuration.Title, flags, cuda: false));
+		InitializeFramebuffer(configuration);
 		return null;
+	}
+
+	private SDL_GLContextState* TryInitializeCudaWindow(DisplayConfiguration configuration, SDL_WindowFlags flags)
+	{
+		try
+		{
+			CheckSdl(CreateWindowRenderer(configuration.Title, flags | SDL_WindowFlags.SDL_WINDOW_HIDDEN, cuda: true));
+			var context = SDL_GL_GetCurrentContext();
+			if (context != null && CudaTextureCopy.HasCurrentOpenGlDevice())
+			{
+				InitializeFramebuffer(configuration);
+				GetCudaTexture(texture);
+				if (spareTexture != null)
+					GetCudaTexture(spareTexture);
+				CheckSdl(SDL_ShowWindow(window));
+				return context;
+			}
+		}
+		catch (InvalidOperationException)
+		{
+			// A renderer or texture may be unsupported even when the desktop has a CUDA device.
+		}
+
+		DestroyWindowRenderer();
+		return null;
+	}
+
+	private void InitializeFramebuffer(DisplayConfiguration configuration)
+	{
+		if (renderer == null)
+			throw new InvalidOperationException(SDL_GetError());
+
+		if (configuration.VSync)
+			CheckSdl(SDL_SetRenderVSync(renderer, 1));
+		texture = CreateTexture(configuration.ScaleMode);
+		if (configuration.DoubleBuffered)
+			spareTexture = CreateTexture(configuration.ScaleMode);
 	}
 
 	private static bool CanTryAutomaticCuda()
@@ -388,14 +414,9 @@ public unsafe partial class Display : IDisposable
 		CheckThread();
 		if (gpuWriting)
 			throw new InvalidOperationException("Finish writing the CUDA framebuffer before disposing the display.");
-		try
-		{
-			ReleaseCudaTextures();
-		}
-		finally
-		{
-			DisposeDisplay();
-		}
+		// Keep the window and context alive if CUDA cleanup needs to be retried.
+		ReleaseCudaTextures();
+		DisposeDisplay();
 	}
 
 	private void DisposeDisplay()
@@ -411,16 +432,6 @@ public unsafe partial class Display : IDisposable
 		{
 			SDL_UnlockTexture(lockedTexture);
 			lockedPixels = 0;
-		}
-		if (spareTexture != null)
-		{
-			SDL_DestroyTexture(spareTexture);
-			spareTexture = null;
-		}
-		if (texture != null)
-		{
-			SDL_DestroyTexture(texture);
-			texture = null;
 		}
 		DestroyWindowRenderer();
 		if (surface != null)
@@ -438,6 +449,16 @@ public unsafe partial class Display : IDisposable
 
 	private void DestroyWindowRenderer()
 	{
+		if (spareTexture != null)
+		{
+			SDL_DestroyTexture(spareTexture);
+			spareTexture = null;
+		}
+		if (texture != null)
+		{
+			SDL_DestroyTexture(texture);
+			texture = null;
+		}
 		if (renderer != null)
 		{
 			SDL_DestroyRenderer(renderer);

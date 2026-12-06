@@ -69,6 +69,16 @@ internal static unsafe class CudaTextureCopy
 	internal static void Unregister(nint resource) =>
 		Check(Driver.Instance.UnregisterResource(resource), "unregister OpenGL texture");
 
+	internal static void UnregisterTextures(Dictionary<uint, nint> registrations, Action<nint> unregister)
+	{
+		// Dictionary permits removal during enumeration. A failed handle stays registered for retry.
+		foreach (var (texture, resource) in registrations)
+		{
+			unregister(resource);
+			registrations.Remove(texture);
+		}
+	}
+
 	internal static MappedTexture Map(nint resource)
 	{
 		var driver = Driver.Instance;
