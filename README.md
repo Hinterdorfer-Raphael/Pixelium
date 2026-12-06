@@ -203,32 +203,60 @@ SDL OpenGL texture without downloading the frame to the CPU. CUDA and OpenGL
 must run on the same NVIDIA GPU. The display must use SDL's desktop OpenGL
 renderer and the installed NVIDIA driver must support CUDA/OpenGL interoperability.
 
+Windowed displays select CUDA/OpenGL automatically when a CUDA device is
+associated with the OpenGL context. Otherwise Pixelium uses SDL's normal
+renderer selection. Automatic selection honors an explicit non-OpenGL
+`SDL_RENDER_DRIVER` hint. Check `display.IsCudaInteropEnabled` to see which
+path was selected.
+
+| `UseCudaInterop` | Renderer choice |
+| --- | --- |
+| `null` (default) | Automatically select CUDA-compatible OpenGL when available |
+| `true` | Force desktop OpenGL for CUDA interoperability |
+| `false` | Let SDL choose the renderer and use CPU frame entry points |
+
+Use the `Pixelium` and `Kernelium` packages together. Allocate the frame in
+Kernelium, have the kernel write RGBA8 pixels, and pass the buffer's ILGPU view
+to Pixelium.
+
 ```csharp
-using var display = new Display(1920, 1080, isResizable: true, useCudaInterop: true);
+using ILGPU;
+using Kernelium;
+using Kernelium.Enums;
+using Pixelium;
 
-// The existing Kernelium GPU must use ComputeBackend.Cuda.
-using var rgba = gpu.Allocate<byte>(display.Width * display.Height * 4);
+using var gpu = new GPU(new() { ComputeBackend = ComputeBackend.Cuda });
+using var display = new Display(1920, 1080);
+int pixelCount = display.Width * display.Height;
+using var rgba = gpu.Allocate<byte>(pixelCount * 4);
 
-// Run a kernel that writes row-major RGBA bytes and wait for it to finish,
-// then call from the thread that created the display.
+var render = gpu.CreateKernel(FillFrame);
+render.Execute(pixelCount, rgba);
 display.DrawCudaRgba(rgba.View);
+
+static void FillFrame(ArrayView<byte> output)
+{
+    int pixel = Grid.GlobalIndex.X;
+    if (pixel >= output.Length / 4)
+        return;
+
+    int offset = pixel * 4;
+    output[offset] = 40;
+    output[offset + 1] = 120;
+    output[offset + 2] = 220;
+    output[offset + 3] = 255;
+}
 ```
 
-Set alpha to 255 for fully opaque pixels. Keep the allocation and its owning
-GPU alive, and coordinate producer kernels so they finish before drawing and
-do not modify the source during the call. Presentation follows the configured
-render trigger. OpenCL and CPU buffers can still be downloaded and drawn
-through the array overloads.
+Reuse the allocation and kernel across frames, and call `PollEvents()` in the
+display loop. Synchronous `Execute` completes the producer work before drawing.
+With `ExecuteAsync`, observe successful completion before drawing on the
+display thread. Keep the allocation and its GPU alive throughout the draw.
+Presentation follows the configured render trigger. OpenCL and CPU buffers
+can be downloaded and drawn through the array overloads.
 
-The source-only `Pixelium.Kernelium` project provides `display.DrawAsRgba(buffer)`
-for Kernelium CUDA byte buffers. For normalized Kernelium float buffers, reuse
-a `KerneliumGrayscaleDisplay` to convert the frame on CUDA before the same
-device-to-device transfer.
-
-```csharp
-using var grayscale = new KerneliumGrayscaleDisplay(display, gpu);
-grayscale.DrawAsGrayscale(valuesBuffer);
-```
+The `Pixelium.Kernelium` source project in this checkout also has helpers for
+passing a buffer directly and converting normalized grayscale on CUDA.
 
 A native CUDA producer can write the presentation texture itself with
 `WriteCudaFramebuffer(accelerator, write)`. The callback runs with the

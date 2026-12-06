@@ -1,6 +1,8 @@
 using ILGPU;
 using ILGPU.Runtime;
 using ILGPU.Runtime.Cuda;
+using Kernelium;
+using Kernelium.Enums;
 using Pixelium.Rendering;
 using static SDL.SDL3;
 
@@ -10,19 +12,18 @@ namespace Pixelium.Test;
 [NonParallelizable]
 internal sealed unsafe class CudaFramebufferTests
 {
-	[Test]
+	[TestCase(null)]
+	[TestCase(true)]
 	[Explicit("Requires an NVIDIA CUDA device and a desktop OpenGL context on that device.")]
-	public void DrawsKernelOutputFromAnOffsetCudaView()
+	public void DrawsKerneliumOutputFromAnOffsetCudaView(bool? useCudaInterop)
 	{
-		using var context = Context.Create(builder => builder.Cuda());
-		using var cuda = context.CreateCudaAccelerator(0);
-		using var display = CreateDisplay();
-		using var rgba = cuda.Allocate1D<byte>(20);
-		ArrayView<byte> allocation = rgba.View;
-		var frame = allocation.SubView(4, 16);
-		var fill = cuda.LoadAutoGroupedStreamKernel<Index1D, ArrayView<byte>>(FillFrame);
-		fill(4, frame);
-		cuda.Synchronize();
+		using var gpu = new GPU(new() { ComputeBackend = ComputeBackend.Cuda });
+		using var display = CreateDisplay(useCudaInterop);
+		Assert.That(display.IsCudaInteropEnabled, Is.True);
+		using var rgba = gpu.Allocate<byte>(20);
+		var frame = rgba.View.SubView(4, 16);
+		var fill = gpu.CreateKernel(FillFrame);
+		fill.Execute(4, frame);
 
 		display.DrawCudaRgba(frame);
 
@@ -103,16 +104,20 @@ internal sealed unsafe class CudaFramebufferTests
 		AssertRightEdge(display, (255, 0, 0), (255, 0, 0));
 	}
 
-	private static Display CreateDisplay() => new(new()
+	private static Display CreateDisplay(bool? useCudaInterop = true) => new(new()
 	{
 		Width = 2,
 		Height = 2,
-		UseCudaInterop = true,
+		UseCudaInterop = useCudaInterop,
 		DoubleBuffered = true
 	});
 
-	private static void FillFrame(Index1D index, ArrayView<byte> output)
+	private static void FillFrame(ArrayView<byte> output)
 	{
+		int index = Grid.GlobalIndex.X;
+		if (index >= output.Length / 4)
+			return;
+
 		int offset = index * 4;
 		output[offset] = index == 1 ? (byte)0 : (byte)255;
 		output[offset + 1] = 255;

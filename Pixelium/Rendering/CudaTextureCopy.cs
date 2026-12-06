@@ -8,6 +8,34 @@ internal static unsafe class CudaTextureCopy
 	private const int DeviceMemory = 2;
 	private const int ArrayMemory = 3;
 
+	private static readonly Lazy<bool> hasCudaDevice = new(CheckCudaDevice);
+
+	internal static bool HasCudaDevice => hasCudaDevice.Value;
+
+	private static bool CheckCudaDevice()
+	{
+		try
+		{
+			var driver = Driver.Instance;
+			int count;
+			return driver.GetOpenGlDevices != null && driver.Initialize(0) == 0 &&
+				driver.GetDeviceCount(&count) == 0 && count > 0;
+		}
+		catch (Exception error) when (error is PlatformNotSupportedException or EntryPointNotFoundException)
+		{
+			return false;
+		}
+	}
+
+	internal static bool HasCurrentOpenGlDevice()
+	{
+		const uint allDevices = 1;
+		uint count;
+		int device;
+		var getDevices = Driver.Instance.GetOpenGlDevices;
+		return getDevices != null && getDevices(&count, &device, 1, allDevices) == 0 && count > 0;
+	}
+
 	internal static void Copy(ulong source, nint resource, int sourcePitch, int widthInBytes, int height)
 	{
 		using var mapped = Map(resource);
@@ -102,6 +130,9 @@ internal static unsafe class CudaTextureCopy
 		private static readonly Lazy<Driver> driver = new(() => new Driver());
 		internal static Driver Instance => driver.Value;
 
+		internal readonly delegate* unmanaged<uint, int> Initialize;
+		internal readonly delegate* unmanaged<int*, int> GetDeviceCount;
+		internal readonly delegate* unmanaged<uint*, int*, uint, uint, int> GetOpenGlDevices;
 		internal readonly delegate* unmanaged<nint*, uint, uint, uint, int> RegisterImage;
 		internal readonly delegate* unmanaged<uint, nint*, nint, int> MapResources;
 		internal readonly delegate* unmanaged<nint*, nint, uint, uint, int> GetMappedArray;
@@ -121,6 +152,13 @@ internal static unsafe class CudaTextureCopy
 
 			try
 			{
+				Initialize = (delegate* unmanaged<uint, int>)NativeLibrary.GetExport(handle, "cuInit");
+				GetDeviceCount = (delegate* unmanaged<int*, int>)NativeLibrary.GetExport(handle, "cuDeviceGetCount");
+				if (NativeLibrary.TryGetExport(handle, "cuGLGetDevices_v2", out nint getOpenGlDevices) ||
+					NativeLibrary.TryGetExport(handle, "cuGLGetDevices", out getOpenGlDevices))
+				{
+					GetOpenGlDevices = (delegate* unmanaged<uint*, int*, uint, uint, int>)getOpenGlDevices;
+				}
 				RegisterImage = (delegate* unmanaged<nint*, uint, uint, uint, int>)NativeLibrary.GetExport(handle, "cuGraphicsGLRegisterImage");
 				MapResources = (delegate* unmanaged<uint, nint*, nint, int>)NativeLibrary.GetExport(handle, "cuGraphicsMapResources");
 				GetMappedArray = (delegate* unmanaged<nint*, nint, uint, uint, int>)NativeLibrary.GetExport(handle, "cuGraphicsSubResourceGetMappedArray");

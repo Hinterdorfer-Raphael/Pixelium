@@ -176,7 +176,7 @@ public unsafe partial class Display
 	{
 		EnsureReady();
 		if (glContext == null)
-			throw new InvalidOperationException("CUDA drawing requires a display created with UseCudaInterop enabled.");
+			throw new InvalidOperationException("CUDA drawing requires a display using CUDA-compatible OpenGL.");
 	}
 
 	private (uint Name, uint Target) PrepareCudaTexture(SDL_Texture* destination)

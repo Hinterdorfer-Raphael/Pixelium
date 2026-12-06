@@ -24,6 +24,9 @@ public unsafe partial class Display : IDisposable
 	public int Height { get; }
 	public ColorMap ColorMap { get; set; } = ColorMap.Turbo;
 
+	/// <summary>Whether this display selected its CUDA/OpenGL presentation path.</summary>
+	public bool IsCudaInteropEnabled => glContext != null;
+
 	public bool IsOpen { get; private set; } = true;
 	public bool AutoPresent
 	{
@@ -36,7 +39,7 @@ public unsafe partial class Display : IDisposable
 	}
 
 	public Display(int width = 800, int height = 600, bool isResizable = true)
-		: this(width, height, isResizable, useCudaInterop: false)
+		: this(new DisplayConfiguration { Width = width, Height = height, Resizable = isResizable })
 	{
 	}
 
@@ -68,7 +71,7 @@ public unsafe partial class Display : IDisposable
 			throw new ArgumentException("Unknown render trigger or scale mode.", nameof(configuration));
 		if (configuration.RenderTrigger == RenderTrigger.Periodic && configuration.TargetFps == 0)
 			throw new ArgumentException("Periodic presentation requires a positive TargetFps.", nameof(configuration));
-		if (offscreen && (configuration.UseCudaInterop || configuration.VSync))
+		if (offscreen && (configuration.UseCudaInterop == true || configuration.VSync))
 			throw new ArgumentException("Offscreen displays do not support CUDA or VSync.", nameof(configuration));
 
 		Width = configuration.Width;
@@ -90,20 +93,7 @@ public unsafe partial class Display : IDisposable
 			}
 			else
 			{
-				CheckSdl(SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO));
-				initializedVideo = true;
-				if (!SDL_IsMainThread())
-					throw new InvalidOperationException("Create windowed displays on the SDL main thread.");
-				window = SDL_CreateWindow(configuration.Title, Width, Height,
-					(configuration.Resizable ? SDL_WindowFlags.SDL_WINDOW_RESIZABLE : 0) |
-					(configuration.UseCudaInterop ? SDL_WindowFlags.SDL_WINDOW_OPENGL : 0));
-
-				if (window == null)
-					throw new InvalidOperationException(SDL_GetError());
-
-				renderer = configuration.UseCudaInterop
-					? SDL_CreateRenderer(window, "opengl"u8)
-					: SDL_CreateRenderer(window, (Utf8String)null);
+				glContext = InitializeWindow(configuration);
 			}
 
 			if (renderer == null)
@@ -114,13 +104,6 @@ public unsafe partial class Display : IDisposable
 			texture = CreateTexture(configuration.ScaleMode);
 			if (configuration.DoubleBuffered)
 				spareTexture = CreateTexture(configuration.ScaleMode);
-
-			if (configuration.UseCudaInterop)
-			{
-				glContext = SDL_GL_GetCurrentContext();
-				if (glContext == null)
-					throw new InvalidOperationException("SDL did not activate an OpenGL context.");
-			}
 
 			if (window != null)
 			{
@@ -133,6 +116,54 @@ public unsafe partial class Display : IDisposable
 			Dispose();
 			throw;
 		}
+	}
+
+	private SDL_GLContextState* InitializeWindow(DisplayConfiguration configuration)
+	{
+		CheckSdl(SDL_Init(SDL_InitFlags.SDL_INIT_VIDEO));
+		initializedVideo = true;
+		if (!SDL_IsMainThread())
+			throw new InvalidOperationException("Create windowed displays on the SDL main thread.");
+
+		var flags = configuration.Resizable ? SDL_WindowFlags.SDL_WINDOW_RESIZABLE : 0;
+		if (configuration.UseCudaInterop == true)
+		{
+			CheckSdl(CreateWindowRenderer(configuration.Title, flags, cuda: true));
+			var context = SDL_GL_GetCurrentContext();
+			return context != null ? context : throw new InvalidOperationException("SDL did not activate an OpenGL context.");
+		}
+
+		if (configuration.UseCudaInterop is null && CanTryAutomaticCuda())
+		{
+			if (CreateWindowRenderer(configuration.Title, flags | SDL_WindowFlags.SDL_WINDOW_HIDDEN, cuda: true))
+			{
+				var context = SDL_GL_GetCurrentContext();
+				if (context != null && CudaTextureCopy.HasCurrentOpenGlDevice() && SDL_ShowWindow(window))
+					return context;
+			}
+
+			DestroyWindowRenderer();
+		}
+
+		CheckSdl(CreateWindowRenderer(configuration.Title, flags, cuda: false));
+		return null;
+	}
+
+	private static bool CanTryAutomaticCuda()
+	{
+		string? rendererHint = SDL_GetHint("SDL_RENDER_DRIVER"u8);
+		return (string.IsNullOrWhiteSpace(rendererHint) || rendererHint.Equals("opengl", StringComparison.OrdinalIgnoreCase)) &&
+			CudaTextureCopy.HasCudaDevice;
+	}
+
+	private bool CreateWindowRenderer(string title, SDL_WindowFlags flags, bool cuda)
+	{
+		window = SDL_CreateWindow(title, Width, Height, flags | (cuda ? SDL_WindowFlags.SDL_WINDOW_OPENGL : 0));
+		if (window == null)
+			return false;
+
+		renderer = cuda ? SDL_CreateRenderer(window, "opengl"u8) : SDL_CreateRenderer(window, (Utf8String)null);
+		return renderer != null;
 	}
 
 	private static SDL_PixelFormat RgbaFormat => BitConverter.IsLittleEndian
@@ -391,20 +422,11 @@ public unsafe partial class Display : IDisposable
 			SDL_DestroyTexture(texture);
 			texture = null;
 		}
-		if (renderer != null)
-		{
-			SDL_DestroyRenderer(renderer);
-			renderer = null;
-		}
+		DestroyWindowRenderer();
 		if (surface != null)
 		{
 			SDL_DestroySurface(surface);
 			surface = null;
-		}
-		if (window != null)
-		{
-			SDL_DestroyWindow(window);
-			window = null;
 		}
 		if (initializedVideo)
 		{
@@ -412,5 +434,19 @@ public unsafe partial class Display : IDisposable
 			initializedVideo = false;
 		}
 		pixels.Dispose();
+	}
+
+	private void DestroyWindowRenderer()
+	{
+		if (renderer != null)
+		{
+			SDL_DestroyRenderer(renderer);
+			renderer = null;
+		}
+		if (window != null)
+		{
+			SDL_DestroyWindow(window);
+			window = null;
+		}
 	}
 }

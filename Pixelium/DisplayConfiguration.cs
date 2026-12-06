@@ -13,7 +13,8 @@ public sealed class DisplayConfiguration
 	public bool ValidateInput { get; init; } = true;
 	public bool DoubleBuffered { get; init; }
 	public int ConversionThreads { get; init; } = 1;
-	public bool UseCudaInterop { get; init; }
+	/// <summary>Automatically select CUDA interop when null, force OpenGL when true, or use SDL's normal renderer selection when false.</summary>
+	public bool? UseCudaInterop { get; init; }
 }
 
 public enum RenderTrigger

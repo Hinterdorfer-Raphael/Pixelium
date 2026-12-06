@@ -312,6 +312,22 @@ internal sealed unsafe class DisplayTests
 	}
 
 	[Test]
+	public void AutomaticCudaSelectionHonorsTheSoftwareRendererHint()
+	{
+		Assert.That(display.IsCudaInteropEnabled, Is.False);
+		display.Draw(new Rgba32(12, 24, 48));
+		AssertFrame((12, 24, 48), (12, 24, 48), (12, 24, 48), (12, 24, 48));
+	}
+
+	[Test]
+	public void OffscreenDisplayAllowsAutomaticSelectionAndRejectsForcedCuda()
+	{
+		using var offscreen = new OffscreenDisplay(2, 2);
+		Assert.That(offscreen.IsCudaInteropEnabled, Is.False);
+		Assert.Throws<ArgumentException>(() => new OffscreenDisplay(new() { UseCudaInterop = true }));
+	}
+
+	[Test]
 	public void RequiresCudaInteropDisplayForCudaDrawing()
 	{
 		Assert.Throws<InvalidOperationException>(() => display.DrawCudaRgba(default));
