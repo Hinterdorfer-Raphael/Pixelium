@@ -43,13 +43,11 @@ jobs:
           if [[ "$version" == *-* ]]; then
             echo "package=$version" >> "$GITHUB_OUTPUT"
           else
-            for project in Pixelium/Pixelium.csproj Pixelium.Kernelium/Pixelium.Kernelium.csproj; do
-              project_version=$(dotnet msbuild "$project" -p:Configuration=Release -getProperty:PackageVersion)
-              if [[ "$version" != "$project_version" ]]; then
-                echo "::error::Stable tag $TAG must match $project package version $project_version."
-                exit 1
-              fi
-            done
+            project_version=$(dotnet msbuild Pixelium/Pixelium.csproj -p:Configuration=Release -getProperty:PackageVersion)
+            if [[ "$version" != "$project_version" ]]; then
+              echo "::error::Stable tag $TAG must match the Pixelium package version $project_version."
+              exit 1
+            fi
           fi
       - run: dotnet restore Pixelium.slnx
       - run: dotnet build Pixelium.slnx -c Release --no-restore
@@ -63,9 +61,8 @@ jobs:
           if [[ -n "$RELEASE_VERSION" ]]; then
             pack_args+=("-p:Version=$RELEASE_VERSION")
           fi
-          for project in Pixelium/Pixelium.csproj Pixelium.Kernelium/Pixelium.Kernelium.csproj; do
-            dotnet pack "$project" -c Release --no-restore --output artifacts "${pack_args[@]}"
-          done
+          dotnet pack Pixelium/Pixelium.csproj -c Release --no-restore \
+            --output artifacts "${pack_args[@]}"
       - uses: actions/upload-artifact@v6
         with:
           name: nuget-packages
@@ -105,7 +102,7 @@ jobs:
         env:
           NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
         run: |
-          dotnet nuget push 'artifacts/*.nupkg' \
+          dotnet nuget push 'artifacts/Pixelium.*.nupkg' \
             --api-key "$NUGET_API_KEY" \
             --source https://api.nuget.org/v3/index.json \
             --skip-duplicate

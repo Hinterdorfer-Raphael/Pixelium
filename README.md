@@ -220,7 +220,7 @@ do not modify the source during the call. Presentation follows the configured
 render trigger. OpenCL and CPU buffers can still be downloaded and drawn
 through the array overloads.
 
-The optional `Pixelium.Kernelium` project provides `display.DrawAsRgba(buffer)`
+The source-only `Pixelium.Kernelium` project provides `display.DrawAsRgba(buffer)`
 for Kernelium CUDA byte buffers. For normalized Kernelium float buffers, reuse
 a `KerneliumGrayscaleDisplay` to convert the frame on CUDA before the same
 device-to-device transfer.
@@ -260,9 +260,8 @@ dotnet test Pixelium.slnx --filter FullyQualifiedName~CudaFramebufferTests
 ## Releases
 
 Develop on `develop` and tag releases on `main`. The NuGet workflow builds
-and tests on Linux and Windows and packs `Pixelium` and `Pixelium.Kernelium`.
-Stable tags must match both project versions. Preview tags set both package
-versions for the build. Publishing requires the GitHub `NUGET_USER` variable
-and a NuGet.org trusted publishing policy for the Pixelium repository and
-its `nuget.yml` workflow. For the first release, allow the workflow to create
-both package IDs. The current stable release tag is `v0.1.0`.
+and tests on Linux and Windows and publishes the `Pixelium` package.
+Stable tags must match the project version. Preview tags set the package
+version for the build. Publishing requires the GitHub `NUGET_USER` variable
+and a NuGet.org trusted publishing policy covering `Pixelium` for the
+repository's `nuget.yml` workflow. The current stable release tag is `v0.1.0`.

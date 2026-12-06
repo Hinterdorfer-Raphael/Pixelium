@@ -3,22 +3,9 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <PackageId>Pixelium.Kernelium</PackageId>
-    <Version>0.1.0</Version>
-    <Authors>Raphael Hinterdorfer</Authors>
-    <Description>Draw Kernelium CUDA buffers directly in Pixelium displays.</Description>
-    <PackageLicenseExpression>MIT</PackageLicenseExpression>
-    <PackageReadmeFile>README.md</PackageReadmeFile>
-    <PackageProjectUrl>https://github.com/Hinterdorfer-Raphael/Pixelium</PackageProjectUrl>
-    <RepositoryUrl>https://github.com/Hinterdorfer-Raphael/Pixelium</RepositoryUrl>
-    <RepositoryType>git</RepositoryType>
-    <PublishRepositoryUrl>true</PublishRepositoryUrl>
-    <IncludeSymbols>true</IncludeSymbols>
-    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <IsPackable>false</IsPackable>
   </PropertyGroup>
   <ItemGroup>
-    <None Include="../README.md" Pack="true" PackagePath="/" />
-    <None Include="../LICENSE.txt" Pack="true" PackagePath="/" />
     <PackageReference Include="Kernelium" Version="1.0.0" />
     <ProjectReference Include="../Pixelium/Pixelium.csproj" />
   </ItemGroup>
