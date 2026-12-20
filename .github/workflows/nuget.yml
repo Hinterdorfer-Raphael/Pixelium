@@ -63,6 +63,8 @@ jobs:
           fi
           dotnet pack Pixelium/Pixelium.csproj -c Release --no-restore \
             --output artifacts "${pack_args[@]}"
+      - name: Test the packaged library in a standalone app
+        run: bash .github/scripts/test-package.sh artifacts/Pixelium.*.nupkg
       - uses: actions/upload-artifact@v6
         with:
           name: nuget-packages

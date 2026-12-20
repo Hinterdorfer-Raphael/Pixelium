@@ -1,5 +1,23 @@
 # Pixelium
 
+Pixelium renders pixel arrays in a desktop window or to an offscreen surface.
+Install it in a .NET 10 project with `dotnet add package Pixelium`.
+
+## Save your first frame
+
+Run this example in a console app to write a two-pixel PNG to the working
+directory. It uses the software renderer and needs no window or CUDA device.
+
+```csharp
+using Pixelium;
+
+using var display = new OffscreenDisplay(2, 1);
+display.DrawAsRgb(new byte[] { 255, 0, 0, 0, 255, 0 });
+display.SaveScreenshot("frame.png");
+```
+
+## Frame formats
+
 `Display` draws a frame from a rectangular array, flat array, or row-major `ReadOnlySpan<T>`.
 
 | Method | Element type and range | Rectangular shape | Flat length |
@@ -295,7 +313,7 @@ and tests on Linux and Windows and publishes the `Pixelium` package.
 Stable tags must match the project version. Preview tags set the package
 version for the build. Publishing requires the GitHub `NUGET_USER` variable
 and a NuGet.org trusted publishing policy covering `Pixelium` for the
-repository's `nuget.yml` workflow. The current stable release tag is `v0.1.0`.
+repository's `nuget.yml` workflow. The expected stable tag for this checkout is `v0.1.0`.
 
 
 ## License
