@@ -71,6 +71,15 @@ jobs:
           path: artifacts/
           if-no-files-found: error
 
+  adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test Pixelium.Kernelium.Test -c Release
+
   windows:
     runs-on: windows-latest
     steps:

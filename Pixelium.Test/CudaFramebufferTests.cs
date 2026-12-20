@@ -1,8 +1,6 @@
 using ILGPU;
 using ILGPU.Runtime;
 using ILGPU.Runtime.Cuda;
-using Kernelium;
-using Kernelium.Enums;
 using Pixelium.Rendering;
 using static SDL.SDL3;
 
@@ -15,15 +13,17 @@ internal sealed unsafe class CudaFramebufferTests
 	[TestCase(null)]
 	[TestCase(true)]
 	[Explicit("Requires an NVIDIA CUDA device and a desktop OpenGL context on that device.")]
-	public void DrawsKerneliumOutputFromAnOffsetCudaView(bool? useCudaInterop)
+	public void DrawsOutputFromAnOffsetCudaView(bool? useCudaInterop)
 	{
-		using var gpu = new GPU(new() { ComputeBackend = ComputeBackend.Cuda });
+		using var context = Context.Create(builder => builder.Cuda());
+		using var cuda = context.CreateCudaAccelerator(0);
 		using var display = CreateDisplay(useCudaInterop);
 		Assert.That(display.IsCudaInteropEnabled, Is.True);
-		using var rgba = gpu.Allocate<byte>(20);
-		var frame = rgba.View.SubView(4, 16);
-		var fill = gpu.CreateKernel(FillFrame);
-		fill.Execute(4, frame);
+		using var rgba = cuda.Allocate1D<byte>(20);
+		ArrayView<byte> frame = rgba.View.SubView(4, 16);
+		var fill = cuda.LoadAutoGroupedStreamKernel<Index1D, ArrayView<byte>>(FillFrame);
+		fill(4, frame);
+		cuda.Synchronize();
 
 		display.DrawCudaRgba(frame);
 
@@ -112,9 +112,8 @@ internal sealed unsafe class CudaFramebufferTests
 		DoubleBuffered = true
 	});
 
-	private static void FillFrame(ArrayView<byte> output)
+	private static void FillFrame(Index1D index, ArrayView<byte> output)
 	{
-		int index = Grid.GlobalIndex.X;
 		if (index >= output.Length / 4)
 			return;
 

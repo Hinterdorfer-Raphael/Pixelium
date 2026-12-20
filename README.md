@@ -234,31 +234,28 @@ path was selected.
 | `true` | Force desktop OpenGL for CUDA interoperability |
 | `false` | Let SDL choose the renderer and use CPU frame entry points |
 
-Use the `Pixelium` and `Kernelium` packages together. Allocate the frame in
-Kernelium, have the kernel write RGBA8 pixels, and pass the buffer's ILGPU view
-to Pixelium.
+Pixelium accepts ILGPU CUDA allocations directly. The following example
+uses only the `Pixelium` package and its dependencies.
 
 ```csharp
 using ILGPU;
-using Kernelium;
-using Kernelium.Enums;
+using ILGPU.Runtime;
+using ILGPU.Runtime.Cuda;
 using Pixelium;
 
-using var gpu = new GPU(new() { ComputeBackend = ComputeBackend.Cuda });
-using var display = new Display(1920, 1080);
+using var context = Context.Create(builder => builder.Cuda());
+using var cuda = context.CreateCudaAccelerator(0);
+using var display = new Display(new() { Width = 1920, Height = 1080, UseCudaInterop = true });
 int pixelCount = display.Width * display.Height;
-using var rgba = gpu.Allocate<byte>(pixelCount * 4);
+using var rgba = cuda.Allocate1D<byte>(pixelCount * 4);
 
-var render = gpu.CreateKernel(FillFrame);
-render.Execute(pixelCount, rgba);
+var render = cuda.LoadAutoGroupedStreamKernel<Index1D, ArrayView<byte>>(FillFrame);
+render(pixelCount, rgba.View);
+cuda.Synchronize();
 display.DrawCudaRgba(rgba.View);
 
-static void FillFrame(ArrayView<byte> output)
+static void FillFrame(Index1D pixel, ArrayView<byte> output)
 {
-    int pixel = Grid.GlobalIndex.X;
-    if (pixel >= output.Length / 4)
-        return;
-
     int offset = pixel * 4;
     output[offset] = 40;
     output[offset + 1] = 120;
@@ -267,15 +264,12 @@ static void FillFrame(ArrayView<byte> output)
 }
 ```
 
-Reuse the allocation and kernel across frames, and call `PollEvents()` in the
-display loop. Synchronous `Execute` completes the producer work before drawing.
-With `ExecuteAsync`, observe successful completion before drawing on the
-display thread. Keep the allocation and its GPU alive throughout the draw.
-Presentation follows the configured render trigger. OpenCL and CPU buffers
-can be downloaded and drawn through the array overloads.
-
-The `Pixelium.Kernelium` source project in this checkout also has helpers for
-passing a buffer directly and converting normalized grayscale on CUDA.
+Choose the CUDA device that drives the display. Reuse the allocation and
+kernel across frames, and call `PollEvents()` in the display loop. Complete
+producer work before drawing on the display thread. Keep the allocation
+and accelerator alive throughout the draw. Presentation follows the configured
+render trigger. OpenCL and CPU buffers can be downloaded and drawn through the
+array overloads.
 
 A native CUDA producer can write the presentation texture itself with
 `WriteCudaFramebuffer(accelerator, write)`. The callback runs with the
@@ -285,7 +279,7 @@ The array handle is valid only inside the callback. Pixelium synchronizes the
 accelerator and returns the texture to OpenGL before presenting. Pixelium
 creates a second texture on first use if needed, so a failed producer leaves
 the previous frame available. This path shares the texture without a frame
-copy. Kernelium's linear allocations use the device-to-device path above.
+copy. Linear CUDA allocations use the device-to-device path above.
 
 Pixelium reuses CUDA texture registrations across frames with the same
 accelerator. Switching accelerators or disposing the display releases them.
@@ -305,6 +299,13 @@ context on that device.
 ```sh
 dotnet test Pixelium.slnx --filter FullyQualifiedName~CudaFramebufferTests
 ```
+
+## Optional Kernelium adapter
+
+The `Pixelium` package and `Pixelium.slnx` build independently of Kernelium.
+The separate `Pixelium.Kernelium` source project provides helpers for passing
+a Kernelium buffer directly and converting normalized grayscale on CUDA.
+Run its tests with `dotnet test Pixelium.Kernelium.Test -c Release`.
 
 ## Releases
 
