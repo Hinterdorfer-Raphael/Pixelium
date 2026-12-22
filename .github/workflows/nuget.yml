@@ -1,0 +1,119 @@
+name: NuGet
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+      - develop
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0
+      - name: Require release commit on main
+        if: github.ref_type == 'tag'
+        run: |
+          if ! git merge-base --is-ancestor HEAD refs/remotes/origin/main; then
+            echo "::error::Release tags must point to a commit on main."
+            exit 1
+          fi
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - name: Resolve package version
+        id: version
+        if: github.ref_type == 'tag'
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          if [[ ! "$version" =~ ^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$ ]]; then
+            echo "::error::Expected a release tag such as v0.2.0-preview.1 or v0.2.0."
+            exit 1
+          fi
+          if [[ "$version" == *-* ]]; then
+            echo "package=$version" >> "$GITHUB_OUTPUT"
+          else
+            project_version=$(dotnet msbuild Pixelium/Pixelium.csproj -p:Configuration=Release -getProperty:PackageVersion)
+            if [[ "$version" != "$project_version" ]]; then
+              echo "::error::Stable tag $TAG must match the Pixelium package version $project_version."
+              exit 1
+            fi
+          fi
+      - run: dotnet restore Pixelium.slnx
+      - run: dotnet build Pixelium.slnx -c Release --no-restore
+      - name: Run tests
+        run: dotnet test Pixelium.slnx -c Release --no-build
+      - name: Pack
+        env:
+          RELEASE_VERSION: ${{ steps.version.outputs.package }}
+        run: |
+          pack_args=()
+          if [[ -n "$RELEASE_VERSION" ]]; then
+            pack_args+=("-p:Version=$RELEASE_VERSION")
+          fi
+          dotnet pack Pixelium/Pixelium.csproj -c Release --no-restore \
+            --output artifacts "${pack_args[@]}"
+      - name: Test the packaged library in a standalone app
+        run: bash .github/scripts/test-package.sh artifacts/Pixelium.*.nupkg
+      - uses: actions/upload-artifact@v6
+        with:
+          name: nuget-packages
+          path: artifacts/
+          if-no-files-found: error
+
+  adapter:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet test Pixelium.Kernelium.Test -c Release
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet build Pixelium.slnx -c Release
+      - run: dotnet test Pixelium.slnx -c Release --no-build
+
+  publish:
+    if: github.event_name == 'push' && github.ref_type == 'tag'
+    needs: [verify, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/setup-dotnet@v5
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/download-artifact@v7
+        with:
+          name: nuget-packages
+          path: artifacts
+      - name: Sign in to NuGet.org
+        uses: NuGet/login@v1
+        id: nuget-login
+        with:
+          user: ${{ vars.NUGET_USER }}
+      - name: Publish to NuGet.org
+        env:
+          NUGET_API_KEY: ${{ steps.nuget-login.outputs.NUGET_API_KEY }}
+        run: |
+          dotnet nuget push 'artifacts/Pixelium.*.nupkg' \
+            --api-key "$NUGET_API_KEY" \
+            --source https://api.nuget.org/v3/index.json \
+            --skip-duplicate

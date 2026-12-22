@@ -1,3 +1,5 @@
 <Solution>
+  <Project Path="Pixelium.Benchmarks/Pixelium.Benchmarks.csproj" />
+  <Project Path="Pixelium.Test/Pixelium.Test.csproj" />
   <Project Path="Pixelium/Pixelium.csproj" />
 </Solution>

@@ -1,9 +1,33 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <PackageId>Pixelium</PackageId>
+    <Version>0.1.0</Version>
+    <Authors>Raphael Hinterdorfer</Authors>
+    <Description>Simple pixel displays for .NET, with CPU frame formats and CUDA framebuffer interoperability.</Description>
+    <PackageLicenseExpression>MIT AND Apache-2.0</PackageLicenseExpression>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <PackageProjectUrl>https://github.com/Hinterdorfer-Raphael/Pixelium</PackageProjectUrl>
+    <RepositoryUrl>https://github.com/Hinterdorfer-Raphael/Pixelium</RepositoryUrl>
+    <RepositoryType>git</RepositoryType>
+    <PublishRepositoryUrl>true</PublishRepositoryUrl>
+    <IncludeSymbols>true</IncludeSymbols>
+    <SymbolPackageFormat>snupkg</SymbolPackageFormat>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="../README.md" Pack="true" PackagePath="/" />
+    <None Include="../LICENSE.txt" Pack="true" PackagePath="/" />
+    <None Include="../LICENSE-APACHE-2.0.txt" Pack="true" PackagePath="/" />
+    <None Include="../THIRD-PARTY-NOTICES.md" Pack="true" PackagePath="/" />
+    <InternalsVisibleTo Include="Pixelium.Test" />
+    <InternalsVisibleTo Include="Pixelium.Benchmarks" />
+    <PackageReference Include="ILGPU" Version="1.5.3" />
+    <PackageReference Include="ppy.SDL3-CS" Version="2026.1002.1" />
+  </ItemGroup>
 
 </Project>
