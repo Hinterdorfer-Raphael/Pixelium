@@ -234,28 +234,35 @@ path was selected.
 | `true` | Force desktop OpenGL for CUDA interoperability |
 | `false` | Let SDL choose the renderer and use CPU frame entry points |
 
-Pixelium accepts ILGPU CUDA allocations directly. The following example
-uses only the `Pixelium` package and its dependencies.
+To render with Kernelium, reference the [Pixelium.Kernelium](Pixelium.Kernelium/Pixelium.Kernelium.csproj)
+project. Kernelium runs the kernel on CUDA, and the adapter passes the RGBA
+buffer to Pixelium without downloading it to the CPU. The kernel uses ILGPU's
+`Grid` and `ArrayView` types for indexing and buffer access.
 
 ```csharp
 using ILGPU;
-using ILGPU.Runtime;
-using ILGPU.Runtime.Cuda;
+using Kernelium;
+using Kernelium.Enums;
 using Pixelium;
 
-using var context = Context.Create(builder => builder.Cuda());
-using var cuda = context.CreateCudaAccelerator(0);
+using var gpu = new GPU(new() { ComputeBackend = ComputeBackend.Cuda });
 using var display = new Display(new() { Width = 1920, Height = 1080, UseCudaInterop = true });
 int pixelCount = display.Width * display.Height;
-using var rgba = cuda.Allocate1D<byte>(pixelCount * 4);
+using var rgba = gpu.Allocate<byte>(pixelCount * 4);
+var render = gpu.CreateKernel(FillFrame);
 
-var render = cuda.LoadAutoGroupedStreamKernel<Index1D, ArrayView<byte>>(FillFrame);
-render(pixelCount, rgba.View);
-cuda.Synchronize();
-display.DrawCudaRgba(rgba.View);
+render.Execute(pixelCount, rgba);
+display.DrawAsRgba(rgba);
 
-static void FillFrame(Index1D pixel, ArrayView<byte> output)
+while (display.IsOpen)
+    display.PollEvents();
+
+static void FillFrame(ArrayView<byte> output)
 {
+    int pixel = Grid.GlobalIndex.X;
+    if (pixel >= output.Length / 4)
+        return;
+
     int offset = pixel * 4;
     output[offset] = 40;
     output[offset + 1] = 120;
