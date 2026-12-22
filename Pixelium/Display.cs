@@ -412,6 +412,8 @@ public unsafe partial class Display : IDisposable
 	public void Dispose()
 	{
 		CheckThread();
+		if (lockedPixels != 0)
+			throw new InvalidOperationException("Unlock the framebuffer before disposing the display.");
 		if (gpuWriting)
 			throw new InvalidOperationException("Finish writing the CUDA framebuffer before disposing the display.");
 		// Keep the window and context alive if CUDA cleanup needs to be retried.
@@ -428,11 +430,6 @@ public unsafe partial class Display : IDisposable
 			windowId = 0;
 		}
 
-		if (lockedPixels != 0)
-		{
-			SDL_UnlockTexture(lockedTexture);
-			lockedPixels = 0;
-		}
 		DestroyWindowRenderer();
 		if (surface != null)
 		{

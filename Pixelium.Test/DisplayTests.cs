@@ -443,6 +443,20 @@ internal sealed unsafe class DisplayTests
 	}
 
 	[Test]
+	public void RejectsDisposalUntilFramebufferIsUnlocked()
+	{
+		using (var frame = display.LockFramebuffer())
+		{
+			Assert.Throws<InvalidOperationException>(display.Dispose);
+			frame.Pixels.Clear();
+		}
+
+		display.Present();
+		display.Dispose();
+		Assert.Throws<ObjectDisposedException>(display.Present);
+	}
+
+	[Test]
 	public void UnlocksFramebufferAndPresentsOnce()
 	{
 		display.AutoPresent = true;
